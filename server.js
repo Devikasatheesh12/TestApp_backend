@@ -50,44 +50,38 @@ const cors = require("cors");
 
 const app = express();
 
-
+// Fix CORS for all origins (required for mobile apps)
 app.use(cors({ origin: "*" }));
 
-
+// Allow React Native to send JSON automatically
 app.use(express.json());
 
-
+// In-memory storage for device locations
 const staffLocations = {};
 
-// POST locations
+// Receive location updates from devices
 app.post("/api/location", (req, res) => {
-  const locations = Array.isArray(req.body) ? req.body : [req.body];
+  const { staffId, latitude, longitude, updatedAt } = req.body;
 
-  locations.forEach(({ staffId, latitude, longitude, updatedAt }) => {
-    if (!staffId || latitude == null || longitude == null) return;
+  if (!staffId || latitude == null || longitude == null) {
+    return res.status(400).json({ error: "Missing required fields" });
+  }
 
-    if (!staffLocations[staffId]) staffLocations[staffId] = [];
-    staffLocations[staffId].push({ latitude, longitude, updatedAt });
-  });
+  staffLocations[staffId] = { latitude, longitude, updatedAt };
+
+  console.log(`Updated location for ${staffId}:`, staffLocations[staffId]);
 
   res.json({ status: "success" });
 });
 
-// GET all device locations
-app.get("/api/locations", (req, res) => {
-
-  const allDevices = Object.keys(staffLocations).map(staffId => ({
-    staffId,
-    locations: staffLocations[staffId],
-  }));
-  res.json(allDevices);
+// Get a single device location
+app.get("/api/location/:staffId", (req, res) => {
+  res.json(staffLocations[req.params.staffId] || {});
 });
 
-// GET single device
-app.get("/api/location/:staffId", (req, res) => {
-  const staffId = req.params.staffId;
-  if (!staffLocations[staffId]) return res.status(404).json({ error: "Device not found" });
-  res.json({ staffId, locations: staffLocations[staffId] });
+// Get ALL device locations
+app.get("/api/locations", (req, res) => {
+  res.json(staffLocations);
 });
 
 // Required for Render (NEVER hard-code port 5000)
