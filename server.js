@@ -50,48 +50,46 @@ const cors = require("cors");
 
 const app = express();
 
+
 app.use(cors({ origin: "*" }));
+
+
 app.use(express.json());
 
-// Store ONLY the latest location for each staff
+
 const staffLocations = {};
 
-// POST location updates
+// POST locations
 app.post("/api/location", (req, res) => {
   const locations = Array.isArray(req.body) ? req.body : [req.body];
 
   locations.forEach(({ staffId, latitude, longitude, updatedAt }) => {
     if (!staffId || latitude == null || longitude == null) return;
 
-    // Store ONLY the latest location (replace, don't push)
-    staffLocations[staffId] = { 
-      latitude, 
-      longitude, 
-      updatedAt: updatedAt || Date.now() 
-    };
-    
-    console.log(`Updated location for ${staffId}:`, staffLocations[staffId]);
+    if (!staffLocations[staffId]) staffLocations[staffId] = [];
+    staffLocations[staffId].push({ latitude, longitude, updatedAt });
   });
 
   res.json({ status: "success" });
 });
 
-// GET all devices' LATEST locations
+// GET all device locations
 app.get("/api/locations", (req, res) => {
+
   const allDevices = Object.keys(staffLocations).map(staffId => ({
     staffId,
-    latitude: staffLocations[staffId].latitude,
-    longitude: staffLocations[staffId].longitude,
-    updatedAt: staffLocations[staffId].updatedAt
+    locations: staffLocations[staffId],
   }));
-  
-  console.log(`Returning ${allDevices.length} devices`);
   res.json(allDevices);
 });
 
-// GET single device's latest location
- 
+// GET single device
+app.get("/api/location/:staffId", (req, res) => {
+  const staffId = req.params.staffId;
+  if (!staffLocations[staffId]) return res.status(404).json({ error: "Device not found" });
+  res.json({ staffId, locations: staffLocations[staffId] });
+});
 
-
+// Required for Render (NEVER hard-code port 5000)
 const PORT = process.env.PORT || 5000;
-app.listen(PORT, () => console.log(`Server running on port ${PORT}`));
+app.listen(PORT, () => console.log("Server running on port " + PORT));
